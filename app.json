@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F6F3EE"
+      "backgroundColor": "#F4F4F1"
     },
     "ios": {
       "bundleIdentifier": "com.TUNOMBRE.casaenorden",
@@ -23,7 +23,7 @@
       "package": "com.TUNOMBRE.casaenorden",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#0E6B66"
+        "backgroundColor": "#2B59C3"
       },
       "permissions": ["POST_NOTIFICATIONS"]
     },
@@ -33,7 +33,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0E6B66"
+          "color": "#2B59C3"
         }
       ]
     ],
