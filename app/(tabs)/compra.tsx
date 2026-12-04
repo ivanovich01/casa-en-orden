@@ -1,28 +1,40 @@
 import React, { useState } from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useFamily } from '../../src/context/family';
 import { fdb, useFamilyCollection } from '../../src/lib/data';
 import { colors } from '../../src/theme';
 import type { ShopItem } from '../../src/types';
-import { Button, CheckButton, Empty, H1, InlineAdd, Muted, Screen, Segmented, Txt } from '../../src/components/ui';
+import {
+  Button,
+  Check,
+  Empty,
+  Header,
+  IconButton,
+  InlineAdd,
+  ListRow,
+  Muted,
+  Row,
+  Screen,
+  Section,
+  Segmented,
+  Txt,
+} from '../../src/components/ui';
 
 export default function Compra() {
   const { familyId, me, memberById } = useFamily();
   const { items } = useFamilyCollection<ShopItem>('shopping');
-  const [tab, setTab] = useState<'falta' | 'comprado'>('falta');
+  const [tab, setTab] = useState<'falta' | 'casa'>('falta');
   const [draft, setDraft] = useState('');
 
   const need = items.filter((i) => !i.have).sort((a, b) => b.updatedAt - a.updatedAt);
-  const have = items.filter((i) => i.have).sort((a, b) => b.updatedAt - a.updatedAt);
-  const list = tab === 'falta' ? need : have;
+  const have = items.filter((i) => i.have).sort((a, b) => a.name.localeCompare(b.name));
 
   const add = async () => {
     const name = draft.trim();
     if (!name || !familyId || !me) return;
     setDraft('');
-    setTab('falta');
     await fdb.add(familyId, 'shopping', { name, have: false, byMemberId: me.id, updatedAt: Date.now() });
   };
 
@@ -33,68 +45,84 @@ export default function Compra() {
 
   const remove = (it: ShopItem) => {
     if (!familyId) return;
-    Alert.alert(`¿Quitar "${it.name}"?`, 'Desaparece de la lista de todos.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Quitar', style: 'destructive', onPress: () => fdb.remove(familyId, 'shopping', it.id) },
-    ]);
+    fdb.remove(familyId, 'shopping', it.id);
   };
 
   const clearHave = () => {
     if (!familyId || !have.length) return;
-    Alert.alert('¿Vaciar lo comprado?', 'Úsalo cuando ya no quede nada de eso en casa. La IA deja de tenerlo en cuenta.', [
+    Alert.alert('¿Vaciar lo que hay en casa?', `Se quitan las ${have.length} cosas de "En casa". La IA dejará de tenerlas en cuenta.`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Vaciar', style: 'destructive', onPress: () => have.forEach((i) => fdb.remove(familyId, 'shopping', i.id)) },
     ]);
   };
 
   return (
-    <Screen>
-      <H1>Lista de la compra</H1>
-      <InlineAdd placeholder="¿Qué hace falta?" value={draft} onChangeText={setDraft} onAdd={add} />
+    <Screen tab>
+      <Header title="Compra" />
       <Segmented
         options={[
-          { value: 'falta', label: `Falta (${need.length})` },
-          { value: 'comprado', label: `Comprado (${have.length})` },
+          { value: 'falta', label: `Falta comprar · ${need.length}` },
+          { value: 'casa', label: `En casa · ${have.length}` },
         ]}
         value={tab}
         onChange={setTab}
       />
-      <Muted>
-        {tab === 'falta'
-          ? 'Toca una cosa cuando la metas en el carro. Mantén pulsado para quitarla.'
-          : 'Esto es lo que hay en casa. Toca para volver a pedirlo.'}
-      </Muted>
-      {list.length === 0 ? <Empty>{tab === 'falta' ? 'No falta nada. ¡Bien!' : 'Nada marcado como comprado.'}</Empty> : null}
-      {list.map((it) => {
-        const who = memberById(it.byMemberId)?.name ?? 'Alguien';
-        return (
-          <CheckButton
-            key={it.id}
-            square
-            done={it.have}
-            title={it.name}
-            subtitle={it.have ? `Comprado por ${who}` : `Lo pidió ${who}`}
-            onPress={() => flip(it)}
-            onLongPress={() => remove(it)}
-          />
-        );
-      })}
-      {tab === 'comprado' && have.length ? (
-        <Button variant="danger" title="Vaciar lo comprado" onPress={clearHave} />
-      ) : null}
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => router.push('/chef')}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.accentSoft, borderRadius: 18, padding: 16, marginTop: 4 }}
-      >
-        <Ionicons name="sparkles-outline" size={28} color={colors.accent} />
-        <Txt size={16} style={{ flex: 1 }}>
-          Con lo comprado, la IA te sugiere qué cocinar.{' '}
-          <Txt bold size={16} color={colors.accent}>
-            Ver ideas →
-          </Txt>
-        </Txt>
-      </Pressable>
+
+      {tab === 'falta' ? (
+        <>
+          <InlineAdd placeholder="Añadir algo que falta…" value={draft} onChangeText={setDraft} onAdd={add} />
+          <View style={{ gap: 6 }}>
+            <Muted style={{ marginHorizontal: 4 }}>Toca el cuadrado cuando lo metas en el carro. La papelera lo quita de la lista.</Muted>
+            <Section>
+              {need.length === 0 ? <Empty>No falta nada. ¡Bien!</Empty> : null}
+              {need.map((it, i) => (
+                <ListRow key={it.id} last={i === need.length - 1}>
+                  <Check square done={false} onPress={() => flip(it)} label={`Marcar como comprado: ${it.name}`} />
+                  <Pressable style={{ flex: 1 }} onPress={() => flip(it)} importantForAccessibility="no" accessibilityElementsHidden>
+                    <Txt size={15} w="medium">
+                      {it.name}
+                    </Txt>
+                  </Pressable>
+                  <Muted size={12}>{memberById(it.byMemberId)?.name ?? ''}</Muted>
+                  <IconButton icon="trash-outline" label={`Quitar ${it.name} de la lista`} onPress={() => remove(it)} />
+                </ListRow>
+              ))}
+            </Section>
+          </View>
+        </>
+      ) : (
+        <>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Button size="sm" variant="soft" icon="sparkles-outline" title="¿Qué cocino?" onPress={() => router.push('/chef')} />
+            <Button size="sm" variant="danger" title="Vaciar todo" onPress={clearHave} disabled={!have.length} />
+          </Row>
+          <View style={{ gap: 6 }}>
+            <Muted style={{ marginHorizontal: 4 }}>Lo que se ha comprado. Papelera cuando se acabe; "Pedir" para volver a comprarlo.</Muted>
+            <Section>
+              {have.length === 0 ? <Empty>No hay nada marcado como comprado.</Empty> : null}
+              {have.map((it, i) => (
+                <ListRow key={it.id} last={i === have.length - 1}>
+                  <Txt size={15} w="medium" style={{ flex: 1 }}>
+                    {it.name}
+                  </Txt>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Volver a pedir ${it.name}`}
+                    onPress={() => flip(it)}
+                    style={{ height: 34, paddingHorizontal: 10, borderRadius: 17, backgroundColor: colors.segmentInner, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  >
+                    <Ionicons name="refresh" size={14} color={colors.ink2} />
+                    <Txt size={13} w="semibold" color={colors.ink2}>
+                      Pedir
+                    </Txt>
+                  </Pressable>
+                  <IconButton icon="trash-outline" label={`Quitar ${it.name}`} onPress={() => remove(it)} />
+                </ListRow>
+              ))}
+            </Section>
+          </View>
+        </>
+      )}
     </Screen>
   );
 }

@@ -12,7 +12,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import { useFamily } from '../context/family';
+import { listenWithRetry, useFamily } from '../context/family';
 import { useAuth } from '../context/auth';
 
 /**
@@ -27,14 +27,10 @@ export function useFamilyCollection<T>(name: string, constraints: QueryConstrain
   useEffect(() => {
     if (!familyId) return;
     const q = query(collection(db, 'families', familyId, name), ...constraints);
-    return onSnapshot(
-      q,
-      (snap) => {
-        setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as T));
-        setLoading(false);
-      },
-      () => setLoading(false)
-    );
+    return listenWithRetry<any>(q, (snap) => {
+      setItems(snap.docs.map((d: any) => ({ id: d.id, ...d.data() }) as T));
+      setLoading(false);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [familyId, name, key]);
 

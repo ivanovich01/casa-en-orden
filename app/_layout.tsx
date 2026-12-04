@@ -6,9 +6,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   useFonts,
-  AtkinsonHyperlegible_400Regular,
-  AtkinsonHyperlegible_700Bold,
-} from '@expo-google-fonts/atkinson-hyperlegible';
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
 import { AuthProvider, pendingIntent, useAuth } from '../src/context/auth';
 import { FamilyProvider, useFamily } from '../src/context/family';
 import { SettingsProvider } from '../src/context/settings';
@@ -59,8 +61,7 @@ function Gate() {
     if (group === '(auth)' || group === '(onboarding)' || group === undefined) {
       if (pendingIntent.justCreated) {
         pendingIntent.justCreated = false;
-        router.replace('/(tabs)');
-        router.push({ pathname: '/familia', params: { nueva: '1' } });
+        router.replace({ pathname: '/familia', params: { nueva: '1' } });
       } else {
         router.replace('/(tabs)');
       }
@@ -93,7 +94,7 @@ function AlarmSync() {
 
 function Root() {
   const { loading } = useAuth();
-  const [fontsLoaded] = useFonts({ AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
+  const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
 
   useEffect(() => {
     if (fontsLoaded && !loading) SplashScreen.hideAsync().catch(() => {});
@@ -105,7 +106,7 @@ function Root() {
     <>
       <Gate />
       <AlarmSync />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F6F3EE' } }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F4F4F1' } }} />
     </>
   );
 }

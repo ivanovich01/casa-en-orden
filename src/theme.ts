@@ -1,31 +1,35 @@
 export const colors = {
-  bg: '#F6F3EE',
+  bg: '#F4F4F1',
   card: '#FFFFFF',
-  ink: '#1D2125',
-  ink2: '#3B4148',
-  muted: '#5B6168',
-  line: '#E4DFD7',
-  lineStrong: '#C9C3B9',
-  field: '#8A9097',
-  accent: '#0E6B66',
-  accentSoft: '#E2F1EF',
-  accentOnDark: '#D5ECE9',
-  segment: '#E9E4DC',
-  danger: '#B3261E',
-  dangerSoft: '#FBE9E7',
+  ink: '#18181B',
+  ink2: '#3F3F46',
+  muted: '#66666E',
+  faint: '#A1A1A8',
+  line: '#EFEDE8',
+  lineStrong: '#D4D2CC',
+  segment: '#E7E5E0',
+  segmentInner: '#F0EFEB',
+  accent: '#2B59C3',
+  accentDark: '#1E429A',
+  accentSoft: '#E8EEFB',
+  danger: '#B42318',
+  dangerSoft: '#FDECEA',
+  success: '#1F7A45',
+  successSoft: '#E6F4EA',
   whatsapp: '#1F8F4E',
   white: '#FFFFFF',
+  switchOff: '#C9C8C3',
 };
 
-/** Colores para las personas: [texto/fuerte, fondo/suave]. Todos con buen contraste. */
+/** Colores para las personas: [fuerte, suave]. Siempre se muestran junto al nombre. */
 export const personColors: { id: string; label: string; strong: string; soft: string }[] = [
-  { id: 'rosa', label: 'Rosa', strong: '#9C2A5E', soft: '#FBE6EF' },
+  { id: 'rosa', label: 'Rosa', strong: '#BE185D', soft: '#FCE7F0' },
   { id: 'azul', label: 'Azul', strong: '#2F5FA8', soft: '#E4ECF8' },
-  { id: 'naranja', label: 'Naranja', strong: '#9A440D', soft: '#FBEBDD' },
-  { id: 'morado', label: 'Morado', strong: '#86389E', soft: '#F3E5F7' },
-  { id: 'verde', label: 'Verde', strong: '#23703F', soft: '#E2F2E8' },
-  { id: 'amarillo', label: 'Amarillo', strong: '#7A5A00', soft: '#FFF4CC' },
-  { id: 'gris', label: 'Gris', strong: '#3B4148', soft: '#ECEAE6' },
+  { id: 'naranja', label: 'Naranja', strong: '#C2410C', soft: '#FDEBDD' },
+  { id: 'morado', label: 'Morado', strong: '#7E22CE', soft: '#F1E6FB' },
+  { id: 'verde', label: 'Verde', strong: '#0F766E', soft: '#DDF3F0' },
+  { id: 'amarillo', label: 'Amarillo', strong: '#8A6100', soft: '#FFF4CC' },
+  { id: 'gris', label: 'Gris', strong: '#3F3F46', soft: '#ECEAE6' },
 ];
 
 export function colorOf(id?: string) {
@@ -33,8 +37,10 @@ export function colorOf(id?: string) {
 }
 
 export const fonts = {
-  regular: 'AtkinsonHyperlegible_400Regular',
-  bold: 'AtkinsonHyperlegible_700Bold',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
 };
 
-export const radius = { sm: 12, md: 16, lg: 20, pill: 999 };
+export const radius = { sm: 10, md: 12, lg: 14, pill: 999 };

@@ -1,13 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import {
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-} from 'firebase/auth';
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../../src/firebase';
-import { BackLink, Button, ErrorText, Field, H1, Muted, Screen } from '../../src/components/ui';
+import { Button, ErrorText, Field, Muted, NavBar, Screen, Txt } from '../../src/components/ui';
+import { colors } from '../../src/theme';
 
 function authErrorText(code?: string) {
   switch (code) {
@@ -44,7 +41,7 @@ export default function Cuenta() {
     try {
       if (mode === 'crear') await createUserWithEmailAndPassword(auth, email.trim(), password);
       else await signInWithEmailAndPassword(auth, email.trim(), password);
-      // El resto lo hace la pantalla principal: te lleva a crear o unirte a la familia.
+      // La pantalla principal se encarga de llevarte a crear o unirte a la familia.
     } catch (e: any) {
       setError(authErrorText(e?.code));
     } finally {
@@ -63,49 +60,56 @@ export default function Cuenta() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen
-        footer={
-          <Button
-            title={mode === 'crear' ? 'Crear mi cuenta' : 'Entrar'}
-            onPress={submit}
-            loading={busy}
-            disabled={!email || password.length < 6}
-          />
-        }
-      >
-        <BackLink />
-        <H1>{mode === 'crear' ? 'Crea tu cuenta' : 'Entra en tu cuenta'}</H1>
-        <Muted size={17}>
+    <Screen
+      top={<NavBar title="" />}
+      footer={<Button title={mode === 'crear' ? 'Crear mi cuenta' : 'Entrar'} onPress={submit} loading={busy} disabled={!email || password.length < 6} />}
+    >
+      <View style={{ gap: 4 }}>
+        <Txt size={26} w="bold" accessibilityRole="header" style={{ letterSpacing: -0.4, lineHeight: 32 }}>
+          {mode === 'crear' ? 'Crea tu cuenta' : 'Entra en tu cuenta'}
+        </Txt>
+        <Muted size={15}>
           {mode === 'crear'
             ? 'Solo necesitas un correo y una contraseña. Así no pierdes nada si cambias de móvil.'
-            : 'Escribe el correo y la contraseña que usaste.'}
+            : 'Con el correo y la contraseña que usaste al crearla.'}
         </Muted>
-        <Field
-          label="Correo electrónico"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="emailAddress"
-        />
+      </View>
+      <Field
+        label="Correo electrónico"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoComplete="email"
+        keyboardType="email-address"
+        textContentType="emailAddress"
+      />
+      <View style={{ gap: 6 }}>
         <Field
           label="Contraseña (mínimo 6)"
           value={password}
           onChangeText={setPassword}
           secureTextEntry
+          autoCapitalize="none"
           autoComplete={mode === 'crear' ? 'new-password' : 'current-password'}
           textContentType={mode === 'crear' ? 'newPassword' : 'password'}
         />
-        <ErrorText>{error}</ErrorText>
-        {mode === 'entrar' ? <Button variant="ghost" title="He olvidado la contraseña" onPress={forgot} /> : null}
-        <Button
-          variant="ghost"
-          title={mode === 'crear' ? 'Ya tengo cuenta · Entrar' : 'No tengo cuenta · Crearla'}
-          onPress={() => setMode(mode === 'crear' ? 'entrar' : 'crear')}
-        />
-      </Screen>
-    </KeyboardAvoidingView>
+        {mode === 'entrar' ? (
+          <Pressable onPress={forgot} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
+            <Txt size={14} w="semibold" color={colors.accent}>
+              He olvidado la contraseña
+            </Txt>
+          </Pressable>
+        ) : null}
+      </View>
+      <ErrorText>{error}</ErrorText>
+      <Pressable accessibilityRole="button" onPress={() => setMode(mode === 'crear' ? 'entrar' : 'crear')} style={{ alignItems: 'center', paddingVertical: 8 }}>
+        <Txt size={15} color={colors.accent}>
+          {mode === 'crear' ? 'Ya tengo cuenta · ' : 'No tengo cuenta · '}
+          <Txt size={15} w="bold" color={colors.accent}>
+            {mode === 'crear' ? 'Entrar' : 'Crearla'}
+          </Txt>
+        </Txt>
+      </Pressable>
+    </Screen>
   );
 }

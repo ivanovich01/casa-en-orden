@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFamily } from '../../src/context/family';
 import { fdb, useFamilyCollection, where } from '../../src/lib/data';
 import {
@@ -19,7 +17,23 @@ import {
 } from '../../src/lib/dates';
 import { colors, colorOf } from '../../src/theme';
 import type { Completion } from '../../src/types';
-import { Button, Chip, CheckButton, Empty, H1, H2, Muted, PersonTag, Row, Segmented, Txt, s } from '../../src/components/ui';
+import {
+  Button,
+  Card,
+  Check,
+  Chip,
+  Empty,
+  Header,
+  IconButton,
+  ListRow,
+  Muted,
+  PersonLabel,
+  Row,
+  Screen,
+  Section,
+  Segmented,
+  Txt,
+} from '../../src/components/ui';
 
 export default function Tareas() {
   const { familyId, me, members, tasks, memberById } = useFamily();
@@ -44,202 +58,179 @@ export default function Tareas() {
     else fdb.set(familyId, 'completions', id, { taskId, date: selKey, doneBy: me.id });
   };
 
-  const changeMonth = (n: number) => {
-    const d = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + n, 1);
-    setMonthCursor(d);
-  };
+  const shortMonth = (d: Date) => MONTHS[d.getMonth()].slice(0, 3);
+  const monthName = MONTHS[monthCursor.getMonth()];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <ScrollView contentContainerStyle={[s.screen, { paddingBottom: 120 }]}>
-        <H1>Tablón de tareas</H1>
-        <Segmented
-          options={[
-            { value: 'semana', label: 'Semana' },
-            { value: 'mes', label: 'Mes' },
-          ]}
-          value={view}
-          onChange={setView}
-        />
+    <Screen tab>
+      <Header
+        title="Tareas"
+        right={
+          <Button
+            size="sm"
+            icon="add"
+            title="Añadir"
+            onPress={() => router.push({ pathname: '/tarea/[id]', params: { id: 'nueva', date: selKey } })}
+          />
+        }
+      />
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          <Chip label="Todos" selected={who === 'todos'} onPress={() => setWho('todos')} />
-          {members.map((m) => {
-            const c = colorOf(m.color);
-            return (
-              <Chip
-                key={m.id}
-                label={m.name}
-                selected={who === m.id}
-                onPress={() => setWho(m.id)}
-                strong={c.strong}
-                soft={c.soft}
-              />
-            );
-          })}
-        </ScrollView>
+      <Segmented
+        options={[
+          { value: 'semana', label: 'Semana' },
+          { value: 'mes', label: 'Mes' },
+        ]}
+        value={view}
+        onChange={setView}
+      />
 
-        {view === 'semana' ? (
-          <>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <ArrowBtn dir="back" label="Semana anterior" onPress={() => setSelected(addDays(selected, -7))} />
-              <Txt bold size={17}>
-                {weekStart.getDate()} {MONTHS[weekStart.getMonth()].slice(0, 3)} – {addDays(weekStart, 6).getDate()}{' '}
-                {MONTHS[addDays(weekStart, 6).getMonth()].slice(0, 3)}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6 }}>
+        <Chip label="Todos" selected={who === 'todos'} onPress={() => setWho('todos')} />
+        {members.map((m) => (
+          <Chip key={m.id} label={m.name} dot={colorOf(m.color).strong} selected={who === m.id} onPress={() => setWho(m.id)} />
+        ))}
+      </ScrollView>
+
+      {view === 'semana' ? (
+        <Card style={{ paddingVertical: 8, paddingHorizontal: 6 }}>
+          <Row style={{ justifyContent: 'space-between', paddingBottom: 6 }}>
+            <IconButton icon="chevron-back" label="Semana anterior" color={colors.ink} onPress={() => setSelected(addDays(selected, -7))} />
+            <Txt size={15} w="semibold">
+              {weekStart.getDate()} {shortMonth(weekStart)} – {addDays(weekStart, 6).getDate()} {shortMonth(addDays(weekStart, 6))}
+            </Txt>
+            <IconButton icon="chevron-forward" label="Semana siguiente" color={colors.ink} onPress={() => setSelected(addDays(selected, 7))} />
+          </Row>
+          <View style={{ flexDirection: 'row', gap: 3 }}>
+            {Array.from({ length: 7 }, (_, i) => {
+              const d = addDays(weekStart, i);
+              const on = sameDay(d, selected);
+              const isToday = sameDay(d, today);
+              return (
+                <Pressable
+                  key={i}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${DAY_NAMES[i]} ${d.getDate()}`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setSelected(d)}
+                  style={{
+                    flex: 1,
+                    height: 52,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 1.5,
+                    backgroundColor: on ? colors.accent : 'transparent',
+                    borderColor: on ? colors.accent : isToday ? colors.accent : 'transparent',
+                  }}
+                >
+                  <Txt size={12} w="semibold" color={on ? colors.white : colors.muted}>
+                    {DAY_SHORT[i]}
+                  </Txt>
+                  <Txt size={16} w="bold" color={on ? colors.white : colors.ink}>
+                    {d.getDate()}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+      ) : (
+        <Card style={{ paddingVertical: 8, paddingHorizontal: 6 }}>
+          <Row style={{ justifyContent: 'space-between', paddingBottom: 4 }}>
+            <IconButton
+              icon="chevron-back"
+              label="Mes anterior"
+              color={colors.ink}
+              onPress={() => setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1))}
+            />
+            <Txt size={15} w="semibold">
+              {monthName[0].toUpperCase() + monthName.slice(1)} {monthCursor.getFullYear()}
+            </Txt>
+            <IconButton
+              icon="chevron-forward"
+              label="Mes siguiente"
+              color={colors.ink}
+              onPress={() => setMonthCursor(new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1))}
+            />
+          </Row>
+          <View style={{ flexDirection: 'row' }}>
+            {DAY_SHORT.map((d) => (
+              <Txt key={d} size={12} w="semibold" color={colors.muted} style={{ flex: 1, textAlign: 'center' }}>
+                {d}
               </Txt>
-              <ArrowBtn dir="forward" label="Semana siguiente" onPress={() => setSelected(addDays(selected, 7))} />
-            </Row>
-            <View style={{ flexDirection: 'row', gap: 5 }}>
-              {Array.from({ length: 7 }, (_, i) => {
-                const d = addDays(weekStart, i);
-                const on = sameDay(d, selected);
-                const isToday = sameDay(d, today);
-                return (
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
+            {monthGrid(monthCursor.getFullYear(), monthCursor.getMonth()).map((d, i) => {
+              if (!d) return <View key={i} style={{ width: `${100 / 7}%`, height: 42 }} />;
+              const on = sameDay(d, selected);
+              const whoThatDay = [...new Set(tasksOn(filtered, d).map((t) => t.memberId))].slice(0, 4);
+              return (
+                <View key={i} style={{ width: `${100 / 7}%`, padding: 1 }}>
                   <Pressable
-                    key={i}
                     accessibilityRole="button"
-                    accessibilityLabel={`${DAY_NAMES[i]} ${d.getDate()}`}
+                    accessibilityLabel={`${d.getDate()} de ${MONTHS[d.getMonth()]}`}
                     accessibilityState={{ selected: on }}
                     onPress={() => setSelected(d)}
                     style={{
-                      flex: 1,
-                      height: 70,
-                      borderRadius: 16,
+                      height: 40,
+                      borderRadius: 8,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      borderWidth: 2,
-                      backgroundColor: on ? colors.accent : colors.white,
-                      borderColor: on || isToday ? colors.accent : colors.line,
+                      gap: 2,
+                      borderWidth: 1.5,
+                      backgroundColor: on ? colors.accent : 'transparent',
+                      borderColor: on || sameDay(d, today) ? colors.accent : 'transparent',
                     }}
                   >
-                    <Txt bold size={14} color={on ? colors.white : colors.ink}>
-                      {DAY_SHORT[i]}
-                    </Txt>
-                    <Txt bold size={20} color={on ? colors.white : colors.ink}>
+                    <Txt size={14} w="semibold" color={on ? colors.white : colors.ink}>
                       {d.getDate()}
                     </Txt>
+                    <View style={{ flexDirection: 'row', gap: 2, height: 4 }}>
+                      {whoThatDay.map((mid) => (
+                        <View
+                          key={mid}
+                          style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: on ? colors.white : colorOf(memberById(mid)?.color).strong }}
+                        />
+                      ))}
+                    </View>
                   </Pressable>
-                );
-              })}
-            </View>
-          </>
-        ) : (
-          <View style={[s.card, { paddingHorizontal: 8 }]}>
-            <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-              <ArrowBtn dir="back" label="Mes anterior" onPress={() => changeMonth(-1)} />
-              <Txt bold size={20}>
-                {MONTHS[monthCursor.getMonth()][0].toUpperCase() + MONTHS[monthCursor.getMonth()].slice(1)}{' '}
-                {monthCursor.getFullYear()}
-              </Txt>
-              <ArrowBtn dir="forward" label="Mes siguiente" onPress={() => changeMonth(1)} />
-            </Row>
-            <View style={{ flexDirection: 'row' }}>
-              {DAY_SHORT.map((d) => (
-                <Txt key={d} bold size={14} color={colors.muted} style={{ flex: 1, textAlign: 'center' }}>
-                  {d}
-                </Txt>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 }}>
-              {monthGrid(monthCursor.getFullYear(), monthCursor.getMonth()).map((d, i) => {
-                if (!d) return <View key={i} style={{ width: `${100 / 7}%`, height: 52 }} />;
-                const on = sameDay(d, selected);
-                const whoThatDay = [...new Set(tasksOn(filtered, d).map((t) => t.memberId))].slice(0, 4);
-                return (
-                  <View key={i} style={{ width: `${100 / 7}%`, padding: 2 }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`${d.getDate()} de ${MONTHS[d.getMonth()]}`}
-                      accessibilityState={{ selected: on }}
-                      onPress={() => setSelected(d)}
-                      style={{
-                        height: 50,
-                        borderRadius: 12,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 3,
-                        borderWidth: 2,
-                        backgroundColor: on ? colors.accent : colors.white,
-                        borderColor: on || sameDay(d, today) ? colors.accent : colors.white,
-                      }}
-                    >
-                      <Txt bold size={16} color={on ? colors.white : colors.ink}>
-                        {d.getDate()}
-                      </Txt>
-                      <View style={{ flexDirection: 'row', gap: 2, height: 5 }}>
-                        {whoThatDay.map((mid) => (
-                          <View
-                            key={mid}
-                            style={{
-                              width: 6,
-                              height: 5,
-                              borderRadius: 3,
-                              backgroundColor: on ? colors.white : colorOf(memberById(mid)?.color).strong,
-                            }}
-                          />
-                        ))}
-                      </View>
-                    </Pressable>
-                  </View>
-                );
-              })}
-            </View>
+                </View>
+              );
+            })}
           </View>
-        )}
+        </Card>
+      )}
 
-        <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
-          <H2>
-            {sameDay(selected, today) ? 'Hoy, ' : ''}
-            {DAY_NAMES[weekdayIndex(selected)]} {selected.getDate()}
-          </H2>
-          <Muted>{list.length} tareas</Muted>
-        </Row>
-        <Muted size={15}>Toca para marcar como hecha. Mantén pulsado para cambiarla.</Muted>
+      <Section
+        title={`${sameDay(selected, today) ? 'Hoy · ' : ''}${DAY_NAMES[weekdayIndex(selected)]} ${selected.getDate()}`}
+        right={<Muted>{list.length} tareas</Muted>}
+      >
         {list.length === 0 ? <Empty>Nada para este día.</Empty> : null}
-        {list.map((t) => {
+        {list.map((t, i) => {
           const m = memberById(t.memberId);
+          const isDone = doneIds.has(t.id);
           return (
-            <CheckButton
-              key={t.id}
-              done={doneIds.has(t.id)}
-              title={t.title}
-              subtitle={t.time + (t.alarm ? ' · alarma' : '')}
-              onPress={() => toggle(t.id)}
-              onLongPress={() => router.push({ pathname: '/tarea/[id]', params: { id: t.id } })}
-              right={m ? <PersonTag name={m.name} color={m.color} /> : null}
-            />
+            <ListRow key={t.id} last={i === list.length - 1}>
+              <Check done={isDone} onPress={() => toggle(t.id)} label={(isDone ? 'Desmarcar ' : 'Marcar como hecha: ') + t.title} />
+              <Pressable style={{ flex: 1 }} onPress={() => toggle(t.id)} importantForAccessibility="no" accessibilityElementsHidden>
+                <Txt size={15} w="semibold" color={isDone ? colors.faint : colors.ink} style={isDone ? { textDecorationLine: 'line-through' } : null}>
+                  {t.title}
+                </Txt>
+                <Row gap={8}>
+                  <Muted>{t.time}</Muted>
+                  {m ? <PersonLabel name={m.name} color={m.color} /> : null}
+                </Row>
+              </Pressable>
+              <IconButton
+                icon="pencil-outline"
+                label={`Cambiar o borrar ${t.title}`}
+                onPress={() => router.push({ pathname: '/tarea/[id]', params: { id: t.id } })}
+              />
+            </ListRow>
           );
         })}
-      </ScrollView>
-      <View style={{ position: 'absolute', left: 20, right: 20, bottom: 16 }}>
-        <Button
-          icon="add"
-          title="Añadir tarea"
-          onPress={() => router.push({ pathname: '/tarea/[id]', params: { id: 'nueva', date: selKey } })}
-        />
-      </View>
-    </SafeAreaView>
-  );
-}
-
-function ArrowBtn({ dir, label, onPress }: { dir: 'back' | 'forward'; label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={{
-        width: 48,
-        height: 48,
-        borderRadius: 14,
-        backgroundColor: colors.white,
-        borderWidth: 2,
-        borderColor: colors.line,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Ionicons name={dir === 'back' ? 'chevron-back' : 'chevron-forward'} size={24} color={colors.ink} />
-    </Pressable>
+      </Section>
+    </Screen>
   );
 }

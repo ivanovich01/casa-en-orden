@@ -9,7 +9,20 @@ import { fdb, useFamilyCollection, where } from '../../src/lib/data';
 import { dateKey, longDate, tasksOn } from '../../src/lib/dates';
 import { colors, colorOf } from '../../src/theme';
 import type { Completion, Meal, ShopItem } from '../../src/types';
-import { Avatar, Button, Card, CheckButton, Empty, H1, H2, Muted, Row, Screen, Txt } from '../../src/components/ui';
+import {
+  Avatar,
+  Button,
+  Card,
+  Check,
+  Empty,
+  Header,
+  IconButton,
+  ListRow,
+  Muted,
+  Screen,
+  Section,
+  Txt,
+} from '../../src/components/ui';
 
 export default function Hoy() {
   const { familyId, me, members, tasks } = useFamily();
@@ -25,6 +38,8 @@ export default function Hoy() {
   const mine = todayTasks.filter((t) => t.memberId === me?.id);
   const doneIds = new Set(done.map((d) => d.taskId));
   const doneCount = mine.filter((t) => doneIds.has(t.id)).length;
+  const pct = mine.length ? Math.round((doneCount / mine.length) * 100) : 0;
+  const next = mine.find((t) => !doneIds.has(t.id));
 
   const toggle = (taskId: string) => {
     if (!familyId || !me) return;
@@ -46,140 +61,122 @@ export default function Hoy() {
   const cena = meals.find((m) => m.slot === 'cena')?.dish;
 
   return (
-    <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Muted size={17}>{longDate(today)}</Muted>
-          <H1>¡Hola{me ? `, ${me.name}` : ''}!</H1>
+    <Screen tab>
+      <Header
+        subtitle={longDate(today)}
+        title={me ? `¡Hola, ${me.name}!` : '¡Hola!'}
+        right={
+          <Pressable accessibilityRole="link" accessibilityLabel="Familia y ajustes" onPress={() => router.push('/familia')}>
+            <Avatar name={me?.name ?? '?'} color={me?.color} size={44} />
+          </Pressable>
+        }
+      />
+
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Txt size={13} w="bold" color={colors.accentDark}>
+            {pct}%
+          </Txt>
         </View>
-        <Pressable accessibilityRole="link" accessibilityLabel="Mi perfil" onPress={() => router.push('/perfil')}>
-          <Avatar name={me?.name ?? '?'} color={me?.color} size={56} />
-        </Pressable>
-      </Row>
-
-      <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
-        <H2>Mis tareas de hoy</H2>
-        <Muted>
-          {doneCount} de {mine.length} hechas
-        </Muted>
-      </Row>
-      <View style={{ height: 10, backgroundColor: colors.line, borderRadius: 5, overflow: 'hidden' }}>
-        <View
-          style={{
-            height: '100%',
-            width: `${mine.length ? Math.round((doneCount / mine.length) * 100) : 0}%`,
-            backgroundColor: colors.accent,
-          }}
-        />
-      </View>
-      {readAloud ? <Button variant="soft" icon="volume-high-outline" title="Leer mis tareas" onPress={speak} /> : null}
-      {mine.length === 0 ? <Empty>Hoy no tienes tareas. ¡A descansar!</Empty> : null}
-      {mine.map((t) => (
-        <CheckButton
-          key={t.id}
-          done={doneIds.has(t.id)}
-          title={t.title}
-          subtitle={`${t.time}${t.alarm ? ' · con alarma' : ''}`}
-          onPress={() => toggle(t.id)}
-          onLongPress={() => router.push({ pathname: '/tarea/[id]', params: { id: t.id } })}
-        />
-      ))}
-      <Button variant="ghost" title="Ver el tablón de toda la familia →" onPress={() => router.push('/tareas')} />
-
-      <Card style={{ gap: 12 }}>
-        <H2>Hoy comemos</H2>
-        <Row gap={12}>
-          <Txt bold size={15} color={colors.muted} style={{ width: 76 }}>
-            COMIDA
+        <View style={{ flex: 1 }}>
+          <Txt size={16} w="semibold">
+            {doneCount} de {mine.length} tareas hechas
           </Txt>
-          <Txt size={19} style={{ flex: 1 }}>
-            {comida ?? 'Sin decidir'}
-          </Txt>
-        </Row>
-        <View style={{ height: 1, backgroundColor: colors.line }} />
-        <Row gap={12}>
-          <Txt bold size={15} color={colors.muted} style={{ width: 76 }}>
-            CENA
-          </Txt>
-          <Txt size={19} style={{ flex: 1 }}>
-            {cena ?? 'Sin decidir'}
-          </Txt>
-        </Row>
-        <Button variant="ghost" title="Ver el menú de la semana →" onPress={() => router.push('/comidas')} />
+          <Muted size={14}>{next ? `Siguiente: ${next.title} (${next.time})` : mine.length ? '¡Todo hecho por hoy!' : 'Hoy no tienes tareas'}</Muted>
+        </View>
+        {readAloud ? <IconButton icon="volume-high-outline" label="Leer mis tareas en voz alta" onPress={speak} color={colors.accent} /> : null}
       </Card>
 
-      <Row gap={12} style={{ alignItems: 'stretch' }}>
-        <Tile
-          icon="cart-outline"
-          bg="#FDF0E3"
-          fg="#9A440D"
-          title="Lista de la compra"
-          sub={need.length ? `Faltan ${need.length} cosas` : 'No falta nada'}
-          onPress={() => router.push('/compra')}
-        />
-        <Tile
-          icon="sparkles-outline"
-          bg={colors.accentSoft}
-          fg={colors.accent}
-          title="¿Qué cocino?"
-          sub="Pide ideas a la IA"
-          onPress={() => router.push('/chef')}
-        />
-      </Row>
-
-      <H2 style={{ marginTop: 4 }}>La familia hoy</H2>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {members.map((m) => {
-          const c = colorOf(m.color);
-          const theirs = todayTasks.filter((t) => t.memberId === m.id);
-          const theirsDone = theirs.filter((t) => doneIds.has(t.id)).length;
+      <Section
+        title="Mis tareas"
+        right={
+          <Pressable onPress={() => router.push('/tareas')} accessibilityRole="link" hitSlop={8}>
+            <Txt size={14} w="semibold" color={colors.accent}>
+              Ver todas
+            </Txt>
+          </Pressable>
+        }
+      >
+        {mine.length === 0 ? <Empty>Hoy no tienes tareas. ¡A descansar!</Empty> : null}
+        {mine.map((t, i) => {
+          const isDone = doneIds.has(t.id);
           return (
-            <View
-              key={m.id}
-              style={{ backgroundColor: c.soft, borderRadius: 16, padding: 12, minWidth: '30%', flexGrow: 1, alignItems: 'center' }}
-            >
-              <Txt bold size={17} color={c.strong}>
-                {m.name}
-              </Txt>
-              <Txt size={15} color={colors.ink2}>
-                {theirsDone}/{theirs.length} hechas
-              </Txt>
-            </View>
+            <ListRow key={t.id} last={i === mine.length - 1}>
+              <Check done={isDone} onPress={() => toggle(t.id)} label={(isDone ? 'Desmarcar ' : 'Marcar como hecha: ') + t.title} />
+              <Pressable style={{ flex: 1 }} onPress={() => toggle(t.id)} accessibilityElementsHidden importantForAccessibility="no">
+                <Txt
+                  size={15}
+                  w="semibold"
+                  color={isDone ? colors.faint : colors.ink}
+                  style={isDone ? { textDecorationLine: 'line-through' } : null}
+                >
+                  {t.title}
+                </Txt>
+                <Muted>
+                  {t.time}
+                  {t.alarm ? ' · alarma' : ''}
+                </Muted>
+              </Pressable>
+              <IconButton
+                icon="pencil-outline"
+                label={`Cambiar o borrar ${t.title}`}
+                onPress={() => router.push({ pathname: '/tarea/[id]', params: { id: t.id } })}
+              />
+            </ListRow>
           );
         })}
-      </View>
-    </Screen>
-  );
-}
+      </Section>
 
-function Tile({
-  icon,
-  bg,
-  fg,
-  title,
-  sub,
-  onPress,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  bg: string;
-  fg: string;
-  title: string;
-  sub: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={{ flex: 1, backgroundColor: bg, borderRadius: 20, padding: 16, gap: 6, minHeight: 124 }}
-    >
-      <Ionicons name={icon} size={32} color={fg} />
-      <Txt bold size={18}>
-        {title}
-      </Txt>
-      <Txt size={15} color={colors.ink2}>
-        {sub}
-      </Txt>
-    </Pressable>
+      <Section title="Comidas de hoy">
+        <ListRow onPress={() => router.push('/comidas')}>
+          <Txt size={13} w="semibold" color={colors.muted} style={{ width: 60 }}>
+            Comida
+          </Txt>
+          <Txt size={15} w="medium" style={{ flex: 1 }} color={comida ? colors.ink : colors.faint}>
+            {comida ?? 'Sin decidir'}
+          </Txt>
+        </ListRow>
+        <ListRow onPress={() => router.push('/comidas')} last>
+          <Txt size={13} w="semibold" color={colors.muted} style={{ width: 60 }}>
+            Cena
+          </Txt>
+          <Txt size={15} w="medium" style={{ flex: 1 }} color={cena ? colors.ink : colors.faint}>
+            {cena ?? 'Sin decidir'}
+          </Txt>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        </ListRow>
+      </Section>
+
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button
+          variant="outline"
+          icon="cart-outline"
+          title={need.length ? `Faltan ${need.length}` : 'Compra'}
+          onPress={() => router.push('/compra')}
+          style={{ flex: 1 }}
+        />
+        <Button variant="soft" icon="sparkles-outline" title="¿Qué cocino?" onPress={() => router.push('/chef')} style={{ flex: 1 }} />
+      </View>
+
+      <Section title="La familia hoy">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 12, paddingHorizontal: 6 }}>
+          {members.map((m) => {
+            const theirs = todayTasks.filter((t) => t.memberId === m.id);
+            const theirsDone = theirs.filter((t) => doneIds.has(t.id)).length;
+            return (
+              <View key={m.id} style={{ width: '25%', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
+                <Avatar name={m.name} color={m.color} />
+                <Txt size={13} w="semibold" numberOfLines={1} color={colorOf(m.color).strong}>
+                  {m.name}
+                </Txt>
+                <Muted size={12}>
+                  {theirsDone}/{theirs.length}
+                </Muted>
+              </View>
+            );
+          })}
+        </View>
+      </Section>
+    </Screen>
   );
 }

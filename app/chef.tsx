@@ -8,22 +8,22 @@ import { DAY_SHORT, addDays, dateKey, fromKey, weekdayIndex } from '../src/lib/d
 import { colors } from '../src/theme';
 import type { ShopItem } from '../src/types';
 import {
-  BackLink,
   Button,
-  Card,
   Chip,
   ErrorText,
-  H1,
-  H2,
   InlineAdd,
+  ListRow,
   Muted,
+  NavBar,
   Row,
   Screen,
+  Section,
   Txt,
   Wrap,
 } from '../src/components/ui';
 
-const PREFS = ['Rápido (menos de 30 min)', 'Sano', 'Para niños', 'Vegetariano', 'Sin horno', 'Aprovechar sobras'];
+const PREFS = ['Rápido', 'Sano', 'Para niños', 'Vegetariano', 'Sin horno', 'Aprovechar sobras'];
+const DAY_LOWER = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
 export default function Chef() {
   const params = useLocalSearchParams<{ date?: string; slot?: 'comida' | 'cena' }>();
@@ -40,10 +40,7 @@ export default function Chef() {
   const [open, setOpen] = useState<Record<number, 'receta' | 'dia' | undefined>>({});
   const [added, setAdded] = useState<Record<number, string>>({});
 
-  const all = useMemo(() => {
-    const names = [...new Set([...have.map((h) => h.name), ...extra])];
-    return names;
-  }, [have, extra]);
+  const all = useMemo(() => [...new Set([...have.map((h) => h.name), ...extra])], [have, extra]);
   const selected = all.filter((n) => !off[n]);
 
   const ask = async () => {
@@ -66,7 +63,7 @@ export default function Chef() {
     if (!familyId) return;
     await fdb.set(familyId, 'meals', `${date}_${slot}`, { date, slot, dish: ideas[n].name });
     const d = fromKey(date);
-    setAdded({ ...added, [n]: `${slot === 'comida' ? 'la comida' : 'la cena'} del ${['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][weekdayIndex(d)]} ${d.getDate()}` });
+    setAdded({ ...added, [n]: `${slot === 'comida' ? 'la comida' : 'la cena'} del ${DAY_LOWER[weekdayIndex(d)]} ${d.getDate()}` });
     setOpen({ ...open, [n]: undefined });
   };
 
@@ -80,144 +77,128 @@ export default function Chef() {
       steps: idea.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
       memberId: me.id,
     });
-    Alert.alert('Guardada', `"${idea.name}" está ahora en Nuestras recetas.`);
+    Alert.alert('Guardada', `"${idea.name}" está ahora en Recetas.`);
   };
 
   const buyMissing = async (idea: Idea) => {
     if (!familyId || !me || !idea.missing.length) return;
-    await Promise.all(
-      idea.missing.map((name) => fdb.add(familyId, 'shopping', { name, have: false, byMemberId: me.id, updatedAt: Date.now() }))
-    );
+    await Promise.all(idea.missing.map((name) => fdb.add(familyId, 'shopping', { name, have: false, byMemberId: me.id, updatedAt: Date.now() })));
     Alert.alert('Hecho', 'Lo que falta está en la lista de la compra.');
   };
 
-  const nextDays = Array.from({ length: 8 }, (_, i) => addDays(new Date(), i));
+  const nextDays = Array.from({ length: 7 }, (_, i) => addDays(new Date(), i));
 
   return (
-    <Screen>
-      <BackLink />
-      <H1>¿Qué cocinamos?</H1>
-      <Muted size={17}>La IA te propone platos con lo que hay en casa.</Muted>
+    <Screen top={<NavBar title="Ideas con IA" />}>
+      <Section title="Lo que hay en casa">
+        <View style={{ padding: 12, gap: 10 }}>
+          {all.length === 0 ? <Muted size={14}>Aún no hay nada en "En casa". Escribe aquí lo que tengáis.</Muted> : null}
+          <Wrap>
+            {all.map((n) => (
+              <Chip key={n} label={n} selected={!off[n]} strong={colors.accent} onPress={() => setOff({ ...off, [n]: !off[n] })} />
+            ))}
+          </Wrap>
+          <InlineAdd
+            placeholder="Otra cosa que haya"
+            value={draft}
+            onChangeText={setDraft}
+            onAdd={() => {
+              const n = draft.trim();
+              if (n) setExtra([...extra, n]);
+              setDraft('');
+            }}
+          />
+          <Muted>Sale de lo que está en "En casa" de la compra. Toca para quitar o poner.</Muted>
+        </View>
+      </Section>
 
-      <Card style={{ gap: 12 }}>
-        <H2>Lo que tenemos en casa</H2>
-        <Muted size={15}>Sale de lo marcado como comprado. Toca para quitar o poner.</Muted>
-        {all.length === 0 ? <Muted>Aún no hay nada marcado como comprado. Escríbelo aquí abajo.</Muted> : null}
+      <Section title="Preferencias" plain>
         <Wrap>
-          {all.map((n) => (
-            <Chip
-              key={n}
-              label={n}
-              selected={!off[n]}
-              onPress={() => setOff({ ...off, [n]: !off[n] })}
-              strong={colors.accent}
-              soft={colors.white}
-            />
+          {PREFS.map((p) => (
+            <Chip key={p} label={p} selected={!!prefs[p]} onPress={() => setPrefs({ ...prefs, [p]: !prefs[p] })} />
           ))}
         </Wrap>
-        <InlineAdd
-          placeholder="Otra cosa que haya"
-          value={draft}
-          onChangeText={setDraft}
-          onAdd={() => {
-            const n = draft.trim();
-            if (n) setExtra([...extra, n]);
-            setDraft('');
-          }}
-        />
-      </Card>
-
-      <H2>¿Cómo lo queréis?</H2>
-      <Wrap>
-        {PREFS.map((p) => (
-          <Chip key={p} label={p} selected={!!prefs[p]} onPress={() => setPrefs({ ...prefs, [p]: !prefs[p] })} />
-        ))}
-      </Wrap>
+      </Section>
 
       <Button icon="sparkles" title={ideas.length ? 'Pedir otras ideas' : 'Pedir ideas'} onPress={ask} loading={busy} />
+      {busy ? <Muted style={{ textAlign: 'center', marginTop: -8 }}>Pensando… puede tardar unos segundos.</Muted> : null}
       <ErrorText>{error}</ErrorText>
 
-      {ideas.map((idea, n) => (
-        <Card key={`${idea.name}-${n}`} style={{ gap: 10 }}>
-          <Txt bold size={20}>
-            {idea.name}
-          </Txt>
-          <Txt size={16} color={colors.ink2}>
-            {idea.minutes} min · {idea.difficulty}
-          </Txt>
-          <Muted size={15}>Usa: {idea.uses.join(', ')}</Muted>
-          {idea.missing.length ? (
-            <Txt size={15} color={colors.danger}>
-              Falta: {idea.missing.join(', ')}
-            </Txt>
-          ) : null}
-
-          {added[n] ? (
-            <View style={{ backgroundColor: colors.accentSoft, borderRadius: 14, padding: 12 }}>
-              <Txt bold size={17} color={colors.accent}>
-                ✓ Añadido a {added[n]}
-              </Txt>
-            </View>
-          ) : null}
-
-          {open[n] === 'receta' ? (
-            <View style={{ gap: 6 }}>
-              {idea.steps.map((s, i) => (
-                <Txt key={i} size={17}>
-                  {i + 1}. {s}
+      {ideas.length ? (
+        <Section title="Ideas">
+          {ideas.map((idea, n) => (
+            <ListRow key={`${idea.name}-${n}`} last={n === ideas.length - 1} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, paddingVertical: 12, paddingRight: 14 }}>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <Txt size={16} w="semibold" style={{ flex: 1 }}>
+                  {idea.name}
                 </Txt>
-              ))}
-              <Button variant="soft" title="Guardar en nuestras recetas" onPress={() => saveRecipe(idea)} />
+                <Muted>
+                  {idea.minutes} min · {idea.difficulty}
+                </Muted>
+              </Row>
+              <Muted>Usa: {idea.uses.join(', ')}</Muted>
               {idea.missing.length ? (
-                <Button variant="outline" icon="cart-outline" title="Añadir lo que falta a la compra" onPress={() => buyMissing(idea)} />
+                <Txt size={13} color={colors.danger}>
+                  Falta: {idea.missing.join(', ')}
+                </Txt>
               ) : null}
-            </View>
-          ) : null}
 
-          {open[n] === 'dia' ? (
-            <View style={{ gap: 8 }}>
-              <Txt bold size={17}>
-                ¿Qué día?
-              </Txt>
-              {(['comida', 'cena'] as const).map((slot) => (
-                <View key={slot} style={{ gap: 6 }}>
-                  <Muted size={15}>{slot === 'comida' ? 'Para comer' : 'Para cenar'}</Muted>
-                  <Wrap gap={6}>
-                    {nextDays.map((d) => (
-                      <Button
-                        key={dateKey(d) + slot}
-                        variant="outline"
-                        title={`${DAY_SHORT[weekdayIndex(d)]} ${d.getDate()}`}
-                        style={{ minHeight: 48, paddingHorizontal: 12, borderRadius: 12 }}
-                        onPress={() => putOnMenu(n, dateKey(d), slot)}
-                      />
-                    ))}
-                  </Wrap>
+              {added[n] ? (
+                <Txt size={14} w="semibold" color={colors.success}>
+                  ✓ Añadido a {added[n]}
+                </Txt>
+              ) : null}
+
+              {open[n] === 'receta' ? (
+                <View style={{ gap: 4, marginTop: 4 }}>
+                  {idea.steps.map((s, i) => (
+                    <Txt key={i} size={14}>
+                      {i + 1}. {s}
+                    </Txt>
+                  ))}
+                  <Row style={{ marginTop: 6, flexWrap: 'wrap' }}>
+                    <Button size="sm" variant="outline" title="Guardar en recetas" onPress={() => saveRecipe(idea)} />
+                    {idea.missing.length ? <Button size="sm" variant="outline" icon="cart-outline" title="Comprar lo que falta" onPress={() => buyMissing(idea)} /> : null}
+                  </Row>
                 </View>
-              ))}
-            </View>
-          ) : null}
+              ) : null}
 
-          <Row>
-            <Button
-              variant="outline"
-              title={open[n] === 'receta' ? 'Ocultar' : 'Ver receta'}
-              style={{ flex: 1, minHeight: 52 }}
-              onPress={() => setOpen({ ...open, [n]: open[n] === 'receta' ? undefined : 'receta' })}
-            />
-            <Button
-              variant="soft"
-              title="Al menú"
-              style={{ flex: 1, minHeight: 52 }}
-              onPress={() => {
-                if (params.date && params.slot) {
-                  putOnMenu(n, params.date, params.slot).then(() => router.back());
-                } else setOpen({ ...open, [n]: open[n] === 'dia' ? undefined : 'dia' });
-              }}
-            />
-          </Row>
-        </Card>
-      ))}
+              {open[n] === 'dia' ? (
+                <View style={{ gap: 8, marginTop: 4 }}>
+                  {(['comida', 'cena'] as const).map((slot) => (
+                    <View key={slot} style={{ gap: 6 }}>
+                      <Muted>{slot === 'comida' ? 'Para comer el…' : 'Para cenar el…'}</Muted>
+                      <Wrap>
+                        {nextDays.map((d) => (
+                          <Chip key={dateKey(d) + slot} label={`${DAY_SHORT[weekdayIndex(d)]} ${d.getDate()}`} onPress={() => putOnMenu(n, dateKey(d), slot)} />
+                        ))}
+                      </Wrap>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              <Row style={{ marginTop: 4 }}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  title={open[n] === 'receta' ? 'Ocultar' : 'Ver receta'}
+                  onPress={() => setOpen({ ...open, [n]: open[n] === 'receta' ? undefined : 'receta' })}
+                />
+                <Button
+                  size="sm"
+                  variant="soft"
+                  title="Añadir al menú"
+                  onPress={() => {
+                    if (params.date && params.slot) putOnMenu(n, params.date, params.slot).then(() => router.back());
+                    else setOpen({ ...open, [n]: open[n] === 'dia' ? undefined : 'dia' });
+                  }}
+                />
+              </Row>
+            </ListRow>
+          ))}
+        </Section>
+      ) : null}
     </Screen>
   );
 }

@@ -1,23 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useFamily } from '../../src/context/family';
 import { fdb, useFamilyCollection } from '../../src/lib/data';
 import type { Recipe } from '../../src/types';
-import { BackLink, Button, ErrorText, Field, H1, Row, Screen } from '../../src/components/ui';
+import { ActionRow, Card, ErrorText, Field, NavBar, Screen } from '../../src/components/ui';
 
 export default function EditarReceta() {
-  const params = useLocalSearchParams<{ id: string; name?: string; ingredients?: string; steps?: string; minutes?: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
   const isNew = params.id === 'nueva';
   const { familyId, me } = useFamily();
   const { items: recipes } = useFamilyCollection<Recipe>('recipes');
   const existing = isNew ? undefined : recipes.find((r) => r.id === params.id);
 
-  const [name, setName] = useState(params.name ?? '');
-  const [minutes, setMinutes] = useState(params.minutes ?? '');
+  const [name, setName] = useState('');
+  const [minutes, setMinutes] = useState('');
   const [servings, setServings] = useState('4');
-  const [ingredients, setIngredients] = useState(params.ingredients ?? '');
-  const [steps, setSteps] = useState(params.steps ?? '');
+  const [ingredients, setIngredients] = useState('');
+  const [steps, setSteps] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,10 +61,8 @@ export default function EditarReceta() {
       .map((l) => l.trim())
       .filter(Boolean);
     if (!lines.length) return;
-    await Promise.all(
-      lines.map((n) => fdb.add(familyId, 'shopping', { name: n, have: false, byMemberId: me.id, updatedAt: Date.now() }))
-    );
-    Alert.alert('Hecho', `${lines.length} cosas añadidas a la lista de la compra.`);
+    await Promise.all(lines.map((n) => fdb.add(familyId, 'shopping', { name: n, have: false, byMemberId: me.id, updatedAt: Date.now() })));
+    Alert.alert('Hecho', `${lines.length} cosas añadidas a "Falta comprar".`);
   };
 
   const remove = () => {
@@ -83,35 +81,32 @@ export default function EditarReceta() {
   };
 
   return (
-    <Screen footer={<Button icon="checkmark" title="Guardar receta" onPress={save} loading={busy} />}>
-      <BackLink />
-      <H1>{isNew ? 'Nueva receta' : name || 'Receta'}</H1>
+    <Screen top={<NavBar left="cancel" title={isNew ? 'Nueva receta' : 'Receta'} rightLabel="Guardar" onRight={save} rightBusy={busy} />}>
+      <ErrorText>{error}</ErrorText>
       <Field label="Nombre del plato" value={name} onChangeText={setName} placeholder="Ej. Lentejas de la abuela" />
-      <Row style={{ alignItems: 'flex-start' }}>
-        <Field label="Minutos" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" style={{ minWidth: 140 }} />
-        <Field label="Raciones" value={servings} onChangeText={setServings} keyboardType="number-pad" style={{ minWidth: 140 }} />
-      </Row>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Field label="Minutos" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Field label="Raciones" value={servings} onChangeText={setServings} keyboardType="number-pad" />
+        </View>
+      </View>
       <Field
         label="Ingredientes (uno por línea)"
         value={ingredients}
         onChangeText={setIngredients}
         multiline
         textAlignVertical="top"
-        style={{ minHeight: 140, paddingTop: 14 }}
+        style={{ minHeight: 120, paddingTop: 12 }}
       />
-      <Field
-        label="Cómo se hace"
-        value={steps}
-        onChangeText={setSteps}
-        multiline
-        textAlignVertical="top"
-        style={{ minHeight: 160, paddingTop: 14 }}
-      />
-      <ErrorText>{error}</ErrorText>
-      {ingredients.trim() ? (
-        <Button variant="soft" icon="cart-outline" title="Añadir ingredientes a la compra" onPress={toShopping} />
+      <Field label="Cómo se hace" value={steps} onChangeText={setSteps} multiline textAlignVertical="top" style={{ minHeight: 140, paddingTop: 12 }} />
+      {ingredients.trim() || existing ? (
+        <Card>
+          {ingredients.trim() ? <ActionRow title="Añadir ingredientes a la compra" icon="cart-outline" onPress={toShopping} last={!existing} /> : null}
+          {existing ? <ActionRow title="Borrar receta" icon="trash-outline" danger onPress={remove} last /> : null}
+        </Card>
       ) : null}
-      {existing ? <Button variant="danger" icon="trash-outline" title="Borrar receta" onPress={remove} /> : null}
     </Screen>
   );
 }

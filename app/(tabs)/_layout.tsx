@@ -8,8 +8,8 @@ import { useSettings } from '../../src/context/settings';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 const icon =
-  (name: IconName) =>
-  ({ color }: { color: string }) => <Ionicons name={name} size={28} color={color} />;
+  (off: IconName, on: IconName) =>
+  ({ color, focused }: { color: string; focused: boolean }) => <Ionicons name={focused ? on : off} size={24} color={color} />;
 
 export default function TabsLayout() {
   const { simpleMode } = useSettings();
@@ -20,29 +20,29 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
-        tabBarActiveBackgroundColor: colors.accentSoft,
-        tabBarLabelStyle: { fontSize: 14, fontFamily: fonts.bold, marginBottom: 4 },
-        tabBarItemStyle: { borderRadius: 14, margin: 4 },
+        tabBarLabelStyle: { fontSize: 12, fontFamily: fonts.semibold },
+        tabBarAllowFontScaling: false,
         tabBarStyle: {
-          height: 76 + insets.bottom,
-          paddingBottom: insets.bottom,
-          borderTopColor: colors.line,
+          height: 62 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: Math.max(insets.bottom, 8),
+          borderTopColor: colors.segment,
           backgroundColor: colors.white,
         },
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Hoy', tabBarIcon: icon('home-outline') }} />
+      <Tabs.Screen name="index" options={{ title: 'Hoy', tabBarIcon: icon('home-outline', 'home') }} />
       <Tabs.Screen
         name="tareas"
-        options={{ title: 'Tareas', tabBarIcon: icon('calendar-outline'), href: simpleMode ? null : undefined }}
+        options={{ title: 'Tareas', tabBarIcon: icon('calendar-outline', 'calendar'), href: simpleMode ? null : undefined }}
       />
       <Tabs.Screen
         name="comidas"
-        options={{ title: 'Comidas', tabBarIcon: icon('restaurant-outline'), href: simpleMode ? null : undefined }}
+        options={{ title: 'Comidas', tabBarIcon: icon('restaurant-outline', 'restaurant'), href: simpleMode ? null : undefined }}
       />
-      <Tabs.Screen name="compra" options={{ title: 'Compra', tabBarIcon: icon('cart-outline') }} />
-      <Tabs.Screen name="perfil" options={{ title: 'Yo', tabBarIcon: icon('person-outline') }} />
+      <Tabs.Screen name="compra" options={{ title: 'Compra', tabBarIcon: icon('cart-outline', 'cart') }} />
+      <Tabs.Screen name="familia" options={{ title: 'Familia', tabBarIcon: icon('people-outline', 'people') }} />
     </Tabs>
   );
 }

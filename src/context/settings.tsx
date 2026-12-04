@@ -27,7 +27,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     });
 
   return (
-    <SettingsContext.Provider value={{ ...s, set, scale: s.largeText ? 1.2 : 1 }}>{children}</SettingsContext.Provider>
+    <SettingsContext.Provider value={{ ...s, set, scale: s.largeText ? 1.15 : 1 }}>{children}</SettingsContext.Provider>
   );
 }
 

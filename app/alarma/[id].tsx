@@ -8,7 +8,7 @@ import { useMyAlarms } from '../../src/lib/data';
 import { DAY_NAMES, DAY_SHORT } from '../../src/lib/dates';
 import { colors } from '../../src/theme';
 import type { PersonalAlarm } from '../../src/types';
-import { BackLink, Button, ErrorText, Field, H1, H2, Row, Screen, Stepper, Txt } from '../../src/components/ui';
+import { ActionRow, Card, Chip, ErrorText, Field, NavBar, Screen, Section, Stepper, Txt, Wrap } from '../../src/components/ui';
 
 function addMinutes(time: string, n: number) {
   const [h, m] = time.split(':').map(Number);
@@ -64,48 +64,54 @@ export default function EditarAlarma() {
   };
 
   return (
-    <Screen footer={<Button icon="checkmark" title="Guardar alarma" onPress={save} />}>
-      <BackLink />
-      <H1>{existing ? 'Cambiar alarma' : 'Nueva alarma'}</H1>
-      <Field label="¿Para qué es?" placeholder="Ej. Tomar la pastilla" value={title} onChangeText={setTitle} />
-      <H2>¿A qué hora?</H2>
-      <Stepper label={time} onMinus={() => setTime(addMinutes(time, -15))} onPlus={() => setTime(addMinutes(time, 15))} />
-      <Row>
-        {['08:00', '14:00', '21:00'].map((t) => (
-          <Button key={t} variant={time === t ? 'primary' : 'outline'} title={t} style={{ flex: 1, minHeight: 52 }} onPress={() => setTime(t)} />
-        ))}
-      </Row>
-      <H2>¿Qué días?</H2>
-      <View style={{ flexDirection: 'row', gap: 5 }}>
-        {DAY_SHORT.map((d, i) => {
-          const on = days.includes(i);
-          return (
-            <Pressable
-              key={d}
-              accessibilityRole="checkbox"
-              accessibilityLabel={DAY_NAMES[i]}
-              accessibilityState={{ checked: on }}
-              onPress={() => setDays(on ? days.filter((x) => x !== i) : [...days, i])}
-              style={{
-                flex: 1,
-                height: 54,
-                borderRadius: 14,
-                borderWidth: 2,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: on ? colors.accent : colors.white,
-                borderColor: on ? colors.accent : colors.lineStrong,
-              }}
-            >
-              <Txt bold size={18} color={on ? colors.white : colors.ink}>
-                {d}
-              </Txt>
-            </Pressable>
-          );
-        })}
-      </View>
+    <Screen top={<NavBar left="cancel" title={existing ? 'Editar alarma' : 'Nueva alarma'} rightLabel="Guardar" onRight={save} />}>
       <ErrorText>{error}</ErrorText>
-      {existing ? <Button variant="danger" icon="trash-outline" title="Borrar alarma" onPress={remove} /> : null}
+      <Field label="¿Para qué es?" placeholder="Ej. Tomar la pastilla" value={title} onChangeText={setTitle} />
+      <Section title="Hora">
+        <View style={{ padding: 12, gap: 12 }}>
+          <Wrap>
+            {['08:00', '14:00', '21:00'].map((t) => (
+              <Chip key={t} label={t} selected={time === t} strong={colors.accent} onPress={() => setTime(t)} />
+            ))}
+          </Wrap>
+          <Stepper label="Otra hora" value={time} onMinus={() => setTime(addMinutes(time, -15))} onPlus={() => setTime(addMinutes(time, 15))} />
+        </View>
+      </Section>
+      <Section title="Días">
+        <View style={{ padding: 12, flexDirection: 'row', justifyContent: 'space-between' }}>
+          {DAY_SHORT.map((d, i) => {
+            const on = days.includes(i);
+            return (
+              <Pressable
+                key={d}
+                accessibilityRole="checkbox"
+                accessibilityLabel={DAY_NAMES[i]}
+                accessibilityState={{ checked: on }}
+                onPress={() => setDays(on ? days.filter((x) => x !== i) : [...days, i])}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: on ? colors.accent : colors.white,
+                  borderColor: on ? colors.accent : colors.lineStrong,
+                }}
+              >
+                <Txt size={14} w="semibold" color={on ? colors.white : colors.ink}>
+                  {d}
+                </Txt>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Section>
+      {existing ? (
+        <Card>
+          <ActionRow title="Borrar alarma" icon="trash-outline" danger onPress={remove} last />
+        </Card>
+      ) : null}
     </Screen>
   );
 }

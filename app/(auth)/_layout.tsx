@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
 
 export default function AuthLayout() {
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F6F3EE' } }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F4F4F1' } }} />;
 }
