@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Casa en Orden",
+    "slug": "casa-en-orden",
+    "scheme": "casaenorden",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F6F3EE"
+    },
+    "ios": {
+      "bundleIdentifier": "com.TUNOMBRE.casaenorden",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.TUNOMBRE.casaenorden",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0E6B66"
+      },
+      "permissions": ["POST_NOTIFICATIONS"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#0E6B66"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "PON_AQUI_EL_ID_DE_EAS"
+      }
+    }
+  }
+}

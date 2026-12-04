@@ -1,0 +1,127 @@
+rules_version = '2';
+
+// Reglas de seguridad de Casa en Orden (plan gratuito, sin servidor).
+// Cada familia solo ve y cambia lo suyo, y para entrar en una familia hace falta su código.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function famPath(familyId) {
+      return /databases/$(database)/documents/families/$(familyId);
+    }
+
+    // ¿Es miembro ahora (antes de este cambio)?
+    function isMember(familyId) {
+      return signedIn() && request.auth.uid in get(famPath(familyId)).data.memberUids;
+    }
+
+    // ¿Será miembro después de este cambio? (para crear la familia o unirse en el mismo paso)
+    function isMemberAfter(familyId) {
+      return signedIn() && request.auth.uid in getAfter(famPath(familyId)).data.memberUids;
+    }
+
+    // ---------- Usuarios ----------
+    // Cada uno solo ve y cambia lo suyo, y solo puede apuntarse a una familia
+    // en la que realmente esté y a un perfil que sea realmente suyo.
+    function validUserDoc(d) {
+      return d.keys().hasOnly(['familyId', 'memberId', 'joinCode'])
+        && (d.get('familyId', null) == null || isMemberAfter(d.familyId))
+        && (d.get('memberId', null) == null || (
+              d.get('familyId', null) != null &&
+              getAfter(/databases/$(database)/documents/families/$(d.familyId)/members/$(d.memberId)).data.uid == request.auth.uid
+            ));
+    }
+
+    match /users/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && validUserDoc(request.resource.data);
+
+      match /alarms/{alarmId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // ---------- Códigos de invitación ----------
+    // Se puede comprobar un código concreto, pero no listar todos.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['familyId'])
+        && isMemberAfter(request.resource.data.familyId)
+        && getAfter(famPath(request.resource.data.familyId)).data.inviteCode == code;
+      allow update: if false;
+      allow delete: if isMember(resource.data.familyId)
+        && getAfter(famPath(resource.data.familyId)).data.inviteCode != code;
+    }
+
+    // ---------- Familias ----------
+    match /families/{familyId} {
+      allow read: if isMember(familyId);
+
+      // Crear: tú eres el único miembro al principio y el código se crea a la vez.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'inviteCode', 'memberUids', 'createdBy'])
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.familyId == familyId;
+
+      allow update: if
+        // Un miembro cambia el nombre o el código (el código nuevo debe existir a la vez).
+        (isMember(familyId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'inviteCode'])
+          && (request.resource.data.inviteCode == resource.data.inviteCode
+              || getAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.familyId == familyId))
+        // Unirse: solo te añades a ti mismo y demuestras que sabes el código.
+        || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+          && request.resource.data.memberUids.removeAll(resource.data.memberUids) == [request.auth.uid]
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.joinCode == resource.data.inviteCode)
+        // Salir: solo te quitas a ti mismo.
+        || (isMember(familyId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+          && resource.data.memberUids.removeAll(request.resource.data.memberUids) == [request.auth.uid]
+          && request.resource.data.memberUids.size() == resource.data.memberUids.size() - 1)
+        // Volver a entrar con el código cuando ya estabas dentro (no cambia nada).
+        || (isMember(familyId) && request.resource.data.diff(resource.data).affectedKeys().size() == 0);
+
+      allow delete: if false;
+
+      // ---------- Personas ----------
+      match /members/{memberId} {
+        allow read: if isMember(familyId);
+
+        // Añadir a alguien sin móvil, o crear tu propio perfil al unirte.
+        allow create: if isMemberAfter(familyId)
+          && request.resource.data.keys().hasOnly(['name', 'color', 'uid', 'order'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && (request.resource.data.uid == null || request.resource.data.uid == request.auth.uid);
+
+        allow update: if isMember(familyId) && (
+          // Cambiar nombre, color u orden.
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color', 'order'])
+          // "Soy esta persona": solo si estaba libre.
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+              && resource.data.uid == null && request.resource.data.uid == request.auth.uid)
+          // Dejar libre tu propio perfil al salir.
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+              && resource.data.uid == request.auth.uid && request.resource.data.uid == null)
+        );
+
+        // Solo se puede quitar a quien no usa la app.
+        allow delete: if isMember(familyId) && resource.data.uid == null;
+      }
+
+      // ---------- Tareas, hechas, menú, recetas y compra: todos los de la familia ----------
+      match /{collection}/{docId} {
+        allow read, write: if isMember(familyId)
+          && collection in ['tasks', 'completions', 'meals', 'recipes', 'shopping'];
+      }
+    }
+  }
+}
