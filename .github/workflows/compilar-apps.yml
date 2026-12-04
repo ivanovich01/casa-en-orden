@@ -6,6 +6,9 @@ name: Compilar apps
 on:
   workflow_dispatch:
 
+env:
+  NPM_CONFIG_LEGACY_PEER_DEPS: "true"
+
 jobs:
   iphone:
     name: iPhone (.ipa para SideStore)
