@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,8 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFamily } from '../../src/context/family';
 import { fdb, useFamilyCollection, where } from '../../src/lib/data';
 import { DAY_NAMES, MONTHS, addDays, dateKey, fromKey, sameDay, startOfWeek, weekdayIndex } from '../../src/lib/dates';
+import { recipeStatus, shopIndex } from '../../src/lib/names';
 import { colors } from '../../src/theme';
-import type { Meal, Recipe } from '../../src/types';
+import type { Meal, Recipe, ShopItem } from '../../src/types';
 import {
   ActionRow,
   Button,
@@ -27,8 +28,19 @@ import {
 type Slot = 'comida' | 'cena';
 const SHORT = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
 
+function DotTitle({ color, text }: { color: string; text: string }) {
+  return (
+    <Row gap={8} style={{ marginHorizontal: 4, marginBottom: 6 }}>
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
+      <Txt size={13} w="semibold" color={color} style={{ textTransform: 'uppercase', letterSpacing: 0.4, flex: 1 }}>
+        {text}
+      </Txt>
+    </Row>
+  );
+}
+
 export default function Comidas() {
-  const { familyId, memberById } = useFamily();
+  const { familyId } = useFamily();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'menu' | 'recetas'>('menu');
   const [weekStart, setWeekStart] = useState(startOfWeek(new Date()));
@@ -39,7 +51,18 @@ export default function Comidas() {
   const to = dateKey(addDays(weekStart, 6));
   const { items: meals } = useFamilyCollection<Meal>('meals', [where('date', '>=', from), where('date', '<=', to)], from);
   const { items: recipes } = useFamilyCollection<Recipe>('recipes');
+  const { items: shop } = useFamilyCollection<ShopItem>('shopping');
   const today = new Date();
+
+  // Cada receta con su estado según lo que hay "En casa"
+  const rated = useMemo(() => {
+    const index = shopIndex(shop);
+    return recipes
+      .map((r) => ({ recipe: r, status: recipeStatus(r, index) }))
+      .sort((a, b) => a.recipe.name.localeCompare(b.recipe.name, 'es'));
+  }, [recipes, shop]);
+  const canMake = rated.filter((x) => x.status.canMake);
+  const cannot = rated.filter((x) => !x.status.canMake).sort((a, b) => a.status.notHome.length - b.status.notHome.length);
 
   const setDish = async (dish: string | null) => {
     if (!familyId || !sheet) return;
@@ -52,7 +75,7 @@ export default function Comidas() {
 
   const dishAt = (date: string, slot: Slot) => meals.find((m) => m.date === date && m.slot === slot)?.dish;
   const sm = (d: Date) => MONTHS[d.getMonth()].slice(0, 3);
-  const sorted = recipes.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const openRecipe = (id: string) => router.push({ pathname: '/receta/[id]', params: { id } });
 
   return (
     <>
@@ -118,30 +141,73 @@ export default function Comidas() {
             </Section>
           </View>
         ) : (
-          <Section>
-            <ActionRow
-              title="Añadir una receta nuestra"
-              icon="add"
-              onPress={() => router.push({ pathname: '/receta/[id]', params: { id: 'nueva' } })}
-              last={sorted.length === 0}
-            />
-            {sorted.length === 0 ? <Empty>Aún no hay recetas.</Empty> : null}
-            {sorted.map((r, i) => {
-              const m = memberById(r.memberId);
-              const info = [r.minutes ? `${r.minutes} min` : null, m ? `de ${m.name}` : null].filter(Boolean).join(' · ');
-              return (
-                <ListRow key={r.id} last={i === sorted.length - 1} onPress={() => router.push({ pathname: '/receta/[id]', params: { id: r.id } })}>
-                  <View style={{ flex: 1 }}>
-                    <Txt size={15} w="semibold">
-                      {r.name}
-                    </Txt>
-                    {info ? <Muted>{info}</Muted> : null}
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-                </ListRow>
-              );
-            })}
-          </Section>
+          <>
+            <Section>
+              <ActionRow title="Añadir una receta nuestra" icon="add" onPress={() => openRecipe('nueva')} last />
+            </Section>
+            {recipes.length === 0 ? <Empty>Aún no hay recetas.</Empty> : null}
+
+            {canMake.length ? (
+              <View>
+                <DotTitle color={colors.success} text={`Puedes hacerlas · ${canMake.length}`} />
+                <View style={{ backgroundColor: colors.white, borderRadius: 14, overflow: 'hidden', borderLeftWidth: 4, borderLeftColor: '#1F8F4E' }}>
+                  {canMake.map(({ recipe, status }, i) => (
+                    <ListRow key={recipe.id} last={i === canMake.length - 1} onPress={() => openRecipe(recipe.id)}>
+                      <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.successSoft, alignItems: 'center', justifyContent: 'center' }}>
+                        <Ionicons name="checkmark" size={16} color={colors.success} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Txt size={15} w="semibold">
+                          {recipe.name}
+                        </Txt>
+                        <Txt size={13} color={colors.success}>
+                          {status.ingredients.length ? `Tienes todo · ${status.ingredients.length} ingredientes` : 'Sin ingredientes apuntados'}
+                        </Txt>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+                    </ListRow>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {cannot.length ? (
+              <View>
+                <DotTitle color={colors.danger} text={`Te falta algo · ${cannot.length}`} />
+                <View style={{ backgroundColor: colors.white, borderRadius: 14, overflow: 'hidden', borderLeftWidth: 4, borderLeftColor: colors.danger }}>
+                  {cannot.map(({ recipe, status }, i) => (
+                    <ListRow key={recipe.id} last={i === cannot.length - 1} onPress={() => openRecipe(recipe.id)}>
+                      <View
+                        style={{
+                          minWidth: 28,
+                          height: 28,
+                          borderRadius: 14,
+                          paddingHorizontal: 6,
+                          backgroundColor: colors.dangerSoft,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Txt size={13} w="bold" color={colors.danger}>
+                          {status.notHome.length}
+                        </Txt>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Txt size={15} w="semibold">
+                          {recipe.name}
+                        </Txt>
+                        <Txt size={13} color={colors.danger} numberOfLines={1}>
+                          Falta: {status.notHome.join(', ').toLowerCase()}
+                        </Txt>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+                    </ListRow>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {recipes.length ? <Muted style={{ marginHorizontal: 4 }}>Se compara por nombre con lo que está en «En casa» de la compra.</Muted> : null}
+          </>
         )}
       </Screen>
 
@@ -166,19 +232,48 @@ export default function Comidas() {
               <IconButton icon="close" label="Cerrar" onPress={() => setSheet(null)} />
             </Row>
             <InlineAdd placeholder="Escribe un plato" value={custom} onChangeText={setCustom} onAdd={() => custom.trim() && setDish(custom.trim())} />
-            {recipes.length ? (
-              <ScrollView style={{ maxHeight: 240 }} keyboardShouldPersistTaps="handled">
-                <Section title="Nuestras recetas">
-                  {sorted.map((r, i) => (
-                    <ListRow key={r.id} last={i === sorted.length - 1} onPress={() => setDish(r.name)}>
-                      <Txt size={15} w="medium" style={{ flex: 1 }}>
-                        {r.name}
-                      </Txt>
+
+            {canMake.length ? (
+              <ScrollView style={{ maxHeight: 260 }} keyboardShouldPersistTaps="handled">
+                <DotTitle color={colors.success} text="Puedes hacer con lo que hay en casa" />
+                <View style={{ backgroundColor: colors.white, borderRadius: 14, overflow: 'hidden', borderLeftWidth: 4, borderLeftColor: '#1F8F4E' }}>
+                  {canMake.map(({ recipe, status }, i) => (
+                    <ListRow key={recipe.id} last={i === canMake.length - 1} onPress={() => setDish(recipe.name)}>
+                      <View style={{ flex: 1 }}>
+                        <Txt size={15} w="semibold">
+                          {recipe.name}
+                        </Txt>
+                        <Muted>
+                          {[recipe.minutes ? `${recipe.minutes} min` : null, status.ingredients.length ? `${status.ingredients.length} ingredientes, todos en casa` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Muted>
+                      </View>
+                      <Ionicons name="checkmark" size={20} color="#1F8F4E" />
                     </ListRow>
                   ))}
-                </Section>
+                </View>
               </ScrollView>
+            ) : (
+              <Muted size={14}>Ahora mismo no hay ninguna receta con todos los ingredientes en casa.</Muted>
+            )}
+            {cannot.length ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => {
+                  setSheet(null);
+                  setTab('recetas');
+                }}
+              >
+                <Txt size={13} color={colors.muted}>
+                  {cannot.length === 1 ? '1 receta no sale' : `${cannot.length} recetas no salen`} porque falta algo ·{' '}
+                  <Txt size={13} w="semibold" color={colors.accent}>
+                    Ver recetas
+                  </Txt>
+                </Txt>
+              </Pressable>
             ) : null}
+
             <Button
               variant="soft"
               icon="sparkles-outline"

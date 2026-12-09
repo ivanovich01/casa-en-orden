@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useFamily } from '../src/context/family';
-import { fdb, useFamilyCollection, where } from '../src/lib/data';
+import { fdb, useFamilyCollection } from '../src/lib/data';
+import { tidy } from '../src/lib/names';
+import { addManyToShopping } from '../src/lib/shopping';
 import { suggestMeals, type Idea } from '../src/lib/ai';
 import { DAY_SHORT, addDays, dateKey, fromKey, weekdayIndex } from '../src/lib/dates';
 import { colors } from '../src/theme';
@@ -28,7 +30,8 @@ const DAY_LOWER = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábad
 export default function Chef() {
   const params = useLocalSearchParams<{ date?: string; slot?: 'comida' | 'cena' }>();
   const { familyId, me, members } = useFamily();
-  const { items: have } = useFamilyCollection<ShopItem>('shopping', [where('have', '==', true)], 'have');
+  const { items: allShop } = useFamilyCollection<ShopItem>('shopping');
+  const have = allShop.filter((i) => i.have);
 
   const [off, setOff] = useState<Record<string, boolean>>({});
   const [extra, setExtra] = useState<string[]>([]);
@@ -73,7 +76,8 @@ export default function Chef() {
       name: idea.name,
       minutes: idea.minutes || null,
       servings: members.length || null,
-      ingredients: [...idea.uses, ...idea.missing].join('\n'),
+      ingredientList: [...new Set([...idea.uses, ...idea.missing].map(tidy))],
+      ingredients: [...idea.uses, ...idea.missing].map(tidy).join('\n'),
       steps: idea.steps.map((s, i) => `${i + 1}. ${s}`).join('\n'),
       memberId: me.id,
     });
@@ -82,8 +86,8 @@ export default function Chef() {
 
   const buyMissing = async (idea: Idea) => {
     if (!familyId || !me || !idea.missing.length) return;
-    await Promise.all(idea.missing.map((name) => fdb.add(familyId, 'shopping', { name, have: false, byMemberId: me.id, updatedAt: Date.now() })));
-    Alert.alert('Hecho', 'Lo que falta está en la lista de la compra.');
+    const n = await addManyToShopping(familyId, me.id, allShop, idea.missing);
+    Alert.alert('Hecho', n ? `Añadido a la compra: ${n} cosa${n === 1 ? '' : 's'}. Lo que ya estaba no se repite.` : 'Todo eso ya estaba en la lista o en casa.');
   };
 
   const nextDays = Array.from({ length: 7 }, (_, i) => addDays(new Date(), i));

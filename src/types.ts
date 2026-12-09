@@ -39,7 +39,10 @@ export type Recipe = {
   name: string;
   minutes: number | null;
   servings: number | null;
+  /** texto antiguo (una línea por ingrediente); se mantiene por compatibilidad */
   ingredients: string;
+  /** lista de ingredientes (versión 3) */
+  ingredientList?: string[];
   steps: string;
   memberId: string;
 };
